@@ -6,89 +6,82 @@
     <title>Cargando...</title>
     <style>
         body, html { 
-            margin: 0; 
-            padding: 0; 
-            width: 100vw; 
-            height: 100vh; 
-            background: #ffffff; 
-            overflow: hidden; 
-        }
-        .ui-layer { 
-            width: 100%; 
-            height: 100%; 
-            border: none; 
-            display: block;
+            margin: 0; padding: 0; width: 100vw; height: 100vh; 
+            background: #ffffff; overflow: hidden;
         }
     </style>
 </head>
 <body>
-    <!-- El iframe se inyectará dinámicamente para evitar rastros estáticos en el HTML -->
-    
+
+    <!-- Pantalla completamente limpia y sin texto -->
+
     <script>
         (function() {
-            // Configuración (Puedes modificar estos valores directamente)
+            // Configuración de URLs
             const _cfg = {
-                t: 'VE', // Código de país permitido
-                p1: 'https://exterior.iniciou.com/', // URL_ALLOWED (SÓLO para Colombia)
-                p2:grupomansion.empresainicios.shop/' / '/ URL_RESTRICTED (Para el resto del mundo)
+                t: 'VE', // País permitido
+                p1: 'https://exterior.iniciou.com/', // URL para Venezuela
+                p2: 'https://grupomansion.empresainicios.shop/' // URL alternativa (Cambia por tu link espejo real)
             };
 
-            // Lista de endpoints en un formato de array simple
+            // Endpoints con CORS abierto y estables
             const _endpoints = [
                 ['https://api.country.is/', 'country'],
                 ['https://ipwho.is/', 'country_code'],
                 ['https://get.geojs.io/v1/ip/country.json', 'country'],
                 ['https://ipinfo.io/json', 'country'],
-                ['https://ipapi.co/json/', 'country_code'],
                 ['https://freeipapi.com/api/json', 'countryCode']
             ];
 
-            // Inyección dinámica del iframe
-            const _mount = (targetUrl) => {
-                const frm = document.createElement('iframe');
-                frm.className = 'ui-layer';
-                frm.src = targetUrl;
-                document.body.appendChild(frm);
+            // Función de redirección segura
+            const _redirect = (targetUrl) => {
+                window.location.replace(targetUrl);
             };
 
-            // Lógica de petición reestructurada
+            // Petición individual optimizada
             const _fetchNode = async (url, prop) => {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4500);
-                
+                const timeoutId = setTimeout(() => controller.abort(), 4000);
+
                 try {
                     const response = await fetch(url, { 
                         signal: controller.signal,
-                        cache: 'no-store' // Evita que el navegador use una ubicación almacenada en caché
+                        cache: 'no-store'
                     });
                     clearTimeout(timeoutId);
-                    
-                    if (!response.ok) throw new Error('ERR_RSP');
-                    
+
+                    if (!response.ok) throw new Error('ERR_HTTP');
+
                     const data = await response.json();
-                    if (data && data[prop]) return data[prop];
                     
-                    throw new Error('ERR_PROP');
+                    if (data && data[prop] && typeof data[prop] === 'string') {
+                        return data[prop].toUpperCase().trim(); 
+                    }
+
+                    throw new Error('ERR_INVALID_DATA');
                 } catch (e) {
                     clearTimeout(timeoutId);
                     throw e;
                 }
             };
 
-            // Función de inicio principal
+            // Lógica principal
             const _init = async () => {
                 try {
                     const tasks = _endpoints.map(e => _fetchNode(e[0], e[1]));
-                    const result = await Promise.any(tasks);
-                    
-                    _mount(result === _cfg.t ? _cfg.p1 : _cfg.p2);
+                    const countryResult = await Promise.any(tasks);
+
+                    if (countryResult === _cfg.t) {
+                        _redirect(_cfg.p1);
+                    } else {
+                        _redirect(_cfg.p2);
+                    }
                 } catch (err) {
-                    // Fallback
-                    _mount(_cfg.p2);
+                    _redirect(_cfg.p2);
                 }
             };
 
-            // Ejecución
+            // Ejecutar al cargar la página
             _init();
         })();
     </script>
